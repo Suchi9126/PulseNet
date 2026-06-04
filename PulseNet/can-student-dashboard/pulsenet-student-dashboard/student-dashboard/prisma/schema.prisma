@@ -1,0 +1,233 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User model - represents a student user
+model User {
+  id                String              @id @default(cuid())
+  email             String              @unique
+  name              String
+  password          String // hashed password
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  // Relations
+  studentProfile    StudentProfile?
+  sessions          Session[]
+  moodEntries       MoodEntry[]
+  feedbackEntries   FeedbackEntry[]
+  questionEntries   QuestionEntry[]
+  noteEntries       NoteEntry[]
+  badgeProgress     BadgeProgress[]
+  weeklySummaries   WeeklySummary[]
+  studyRecommendations StudyRecommendation[]
+
+  @@index([email])
+}
+
+// StudentProfile model - extended profile for students
+model StudentProfile {
+  id                String              @id @default(cuid())
+  userId            String              @unique
+  grade             String? // e.g., "10th", "11th", "12th"
+  school            String?
+  focusAreas        String[] // e.g., ["Math", "Science", "English"]
+  totalStudyHours   Float               @default(0)
+  averageAttention  Float               @default(0) // 0-1 scale
+  avatarUrl         String?
+  bio               String?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  // Relations
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Session model - study/class session tracking
+model Session {
+  id                String              @id @default(cuid())
+  userId            String
+  title             String
+  description       String?
+  sessionType       String              @default("study") // "study", "class", "exam"
+  subject           String?
+  startTime         DateTime
+  endTime           DateTime?
+  duration          Int? // in minutes
+  attentionScore    Float? // 0-1 scale
+  comprehensionScore Float? // 0-1 scale
+  notes             String?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  // Relations
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  moodEntries       MoodEntry[]
+  feedbackEntries   FeedbackEntry[]
+  questionEntries   QuestionEntry[]
+  noteEntries       NoteEntry[]
+
+  @@index([userId])
+  @@index([startTime])
+}
+
+// MoodEntry model - student's emotional/mood state
+model MoodEntry {
+  id                String              @id @default(cuid())
+  userId            String
+  sessionId         String?
+  mood              String              // e.g., "happy", "focused", "stressed", "tired", "confused"
+  energy            Int                 // 1-10 scale
+  stress            Int                 // 1-10 scale
+  motivation        Int                 // 1-10 scale
+  notes             String?
+  createdAt         DateTime            @default(now())
+
+  // Relations
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session           Session?            @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([sessionId])
+  @@index([createdAt])
+}
+
+// FeedbackEntry model - feedback on session/material
+model FeedbackEntry {
+  id                String              @id @default(cuid())
+  userId            String
+  sessionId         String?
+  rating            Int                 // 1-5 stars
+  difficultyLevel   String? // "too_easy", "just_right", "challenging", "overwhelming"
+  engagement        String? // "low", "moderate", "high"
+  pacing            String? // "too_fast", "just_right", "too_slow"
+  comments          String?
+  createdAt         DateTime            @default(now())
+
+  // Relations
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session           Session?            @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([sessionId])
+}
+
+// QuestionEntry model - questions asked during sessions
+model QuestionEntry {
+  id                String              @id @default(cuid())
+  userId            String
+  sessionId         String?
+  question          String
+  category          String? // e.g., "concept", "example", "application"
+  isAnswered        Boolean             @default(false)
+  answer            String?
+  responseTime      Int? // seconds until answer provided
+  createdAt         DateTime            @default(now())
+  answeredAt        DateTime?
+
+  // Relations
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session           Session?            @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([sessionId])
+  @@index([isAnswered])
+}
+
+// NoteEntry model - study notes/resources
+model NoteEntry {
+  id                String              @id @default(cuid())
+  userId            String
+  sessionId         String?
+  title             String
+  content           String
+  tags              String[] // e.g., ["important", "review", "formula"]
+  isPinned          Boolean             @default(false)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  // Relations
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session           Session?            @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([sessionId])
+  @@index([isPinned])
+}
+
+// BadgeProgress model - gamification: achievements/badges
+model BadgeProgress {
+  id                String              @id @default(cuid())
+  userId            String
+  badgeName         String              // e.g., "streak_7_days", "100_questions", "perfect_attention"
+  badgeType         String              // "streak", "milestone", "achievement"
+  progress          Float               @default(0) // 0-1 scale for progress
+  unlocked          Boolean             @default(false)
+  unlockedAt        DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  // Relations
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, badgeName])
+  @@index([userId])
+  @@index([unlocked])
+}
+
+// WeeklySummary model - aggregated weekly statistics
+model WeeklySummary {
+  id                String              @id @default(cuid())
+  userId            String
+  weekStartDate     DateTime            // Monday of the week
+  totalStudyHours   Float               @default(0)
+  sessionsCount     Int                 @default(0)
+  averageAttention  Float? // 0-1 scale
+  averageMood       String?
+  topicsStudied     String[] // e.g., ["Math", "Science"]
+  questionsAsked    Int                 @default(0)
+  notesCreated      Int                 @default(0)
+  badgesUnlocked    Int                 @default(0)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  // Relations
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, weekStartDate])
+  @@index([userId])
+  @@index([weekStartDate])
+}
+
+// StudyRecommendation model - AI/system generated recommendations
+model StudyRecommendation {
+  id                String              @id @default(cuid())
+  userId            String
+  title             String
+  description       String
+  category          String              // "focus_improvement", "time_management", "review_topic", "rest_break"
+  urgency           String              @default("normal") // "low", "normal", "high"
+  actionUrl         String?
+  dismissed         Boolean             @default(false)
+  dismissedAt       DateTime?
+  actedUpon         Boolean             @default(false)
+  actedUponAt       DateTime?
+  createdAt         DateTime            @default(now())
+
+  // Relations
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([dismissed])
+  @@index([urgency])
+}

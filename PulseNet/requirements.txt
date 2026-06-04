@@ -1,0 +1,9 @@
+opencv-python
+mediapipe==0.10.14
+pyserial
+flask
+flask-cors
+pandas
+matplotlib
+numpy==1.26.4
+scipy

@@ -1,0 +1,8 @@
+@app.route("/api/state", methods=["GET"])
+def get_state():
+    """Get current simulator state."""
+    try:
+        current = simulator.get_current_state()
+        return jsonify(current)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
